@@ -6,6 +6,15 @@ All relevant changes to the project are documented in this file.
 [v1.3][UNRELEASED]
 ---------------------
 
+### Changes
+
+- `libmdnsd`: new `mdnsd_set_cache_unsolicited()` API to cache only
+  answers to our own queries.  On by default, backwards-compatible
+- `mdnsd`: no longer caches answers it never asked for.  The daemon
+  only responds, so the cache was unused, but it grew with every record
+  heard on the network until the daily GC sweep: several MB per hour
+  behind a busy mDNS proxy
+
 ### Fixes
 
 - Fix #99: `mdnsd` stops answering queries on 32-bit systems if the

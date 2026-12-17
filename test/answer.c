@@ -297,6 +297,55 @@ static void test_cache_null_srv(__attribute__((__unused__)) void **state)
 	mdnsd_free(d);
 }
 
+static int ignore_answer(__attribute__((__unused__)) mdns_answer_t *a, __attribute__((__unused__)) void *arg)
+{
+	return 0;
+}
+
+/*
+ * A pure responder can turn off caching of answers it never asked for,
+ * which otherwise pile up on a busy network until the daily GC sweep.
+ * Answers to its own queries must still be cached.
+ */
+static void test_cache_unsolicited(__attribute__((__unused__)) void **state)
+{
+	mdns_daemon_t *d = mdnsd_new(QCLASS_IN, 1000);
+	unsigned char rdata[4] = { 192, 168, 0, 1 };
+	inet_addr_t from;
+	struct resource r;
+
+	assert_non_null(d);
+	memset(&from, 0, sizeof(from));
+
+	memset(&r, 0, sizeof(r));
+	r.name     = "other-host.local.";
+	r.type     = QTYPE_A;
+	r.class    = QCLASS_IN;
+	r.ttl      = 120;
+	r.rdata    = rdata;
+	r.rdlength = sizeof(rdata);
+	memcpy(&r.known.a.ip, rdata, sizeof(rdata));
+
+	/* Default: everything heard is cached */
+	assert_int_equal(0, _cache(d, &r, &from));
+	assert_non_null(_c_next(d, NULL, r.name, r.type));
+	mdnsd_free(d);
+
+	/* Off: an unsolicited answer is dropped ... */
+	d = mdnsd_new(QCLASS_IN, 1000);
+	assert_non_null(d);
+	mdnsd_set_cache_unsolicited(d, 0);
+	assert_int_equal(0, _cache(d, &r, &from));
+	assert_null(_c_next(d, NULL, r.name, r.type));
+
+	/* ... but an answer to our own query is still cached */
+	mdnsd_query(d, r.name, r.type, ignore_answer, NULL);
+	assert_int_equal(0, _cache(d, &r, &from));
+	assert_non_null(_c_next(d, NULL, r.name, r.type));
+
+	mdnsd_free(d);
+}
+
 int main(void)
 {
 	const struct CMUnitTest tests[] = {
@@ -308,6 +357,7 @@ int main(void)
 		cmocka_unit_test(test_a_match_null_rdname),
 		cmocka_unit_test(test_cache_null_rdname),
 		cmocka_unit_test(test_cache_null_srv),
+		cmocka_unit_test(test_cache_unsolicited),
 	};
 
 	return cmocka_run_group_tests(tests, NULL, NULL);

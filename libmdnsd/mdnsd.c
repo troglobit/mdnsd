@@ -95,7 +95,7 @@ struct mdns_record {
 };
 
 struct mdns_daemon {
-	char shutdown, disco, local;
+	char shutdown, disco, local, unsolicited;
 	unsigned long int expireall, checkqlist;
 	struct timeval now, sleep, pause, probe, publish;
 	int class, frame;
@@ -588,6 +588,10 @@ static int _cache(mdns_daemon_t *d, struct resource *r, const inet_addr_t *from)
 		return 0;
 	}
 
+	/* Nobody asked, and we have been told not to keep what we overhear */
+	if (!d->unsolicited && !_q_next(d, NULL, r->name, r->type))
+		return 0;
+
 	/* New entry, cache it */
 	c = calloc(1, sizeof(struct cached));
 	if (!c)
@@ -942,6 +946,7 @@ mdns_daemon_t *mdnsd_new(int class, int frame)
 	d->received_callback = NULL;
 	d->local_ifaddrs = NULL;
 	d->local_addrs_refreshed = 0;
+	d->unsolicited = 1;
 
 	return d;
 }
@@ -949,6 +954,16 @@ mdns_daemon_t *mdnsd_new(int class, int frame)
 void mdnsd_set_family(mdns_daemon_t *d, sa_family_t family)
 {
 	d->family = family;
+}
+
+/*
+ * Cache answers nobody asked for (default), or only answers to our own
+ * queries.  A responder that never queries has no use for the cache,
+ * which otherwise grows with every record seen on a busy network.
+ */
+void mdnsd_set_cache_unsolicited(mdns_daemon_t *d, int enable)
+{
+	d->unsolicited = enable ? 1 : 0;
 }
 
 /* Process replies from our own host, or ignore them like avahi-browse(1) -l */
