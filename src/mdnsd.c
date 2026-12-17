@@ -185,6 +185,7 @@ static void setup_iface(struct iface *iface)
 			exit(1);
 		}
 		mdnsd_register_receive_callback(iface->mdns, record_received, NULL);
+		mdnsd_set_cache_unsolicited(iface->mdns, 0);
 	}
 
 	if (iface->sd < 0) {
@@ -208,6 +209,7 @@ static void setup_iface(struct iface *iface)
 		}
 		mdnsd_set_family(iface->mdns6, AF_INET6);
 		mdnsd_register_receive_callback(iface->mdns6, record_received, NULL);
+		mdnsd_set_cache_unsolicited(iface->mdns6, 0);
 	}
 #endif
 

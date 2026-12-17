@@ -111,6 +111,13 @@ mdns_daemon_t *mdnsd_new(int class, int frame);
 void mdnsd_set_family(mdns_daemon_t *d, sa_family_t family);
 
 /**
+ * Control whether answers that match none of our queries are cached.  On
+ * by default.  A pure responder can turn this off so the cache does not
+ * grow with every record overheard on the network.
+ */
+void mdnsd_set_cache_unsolicited(mdns_daemon_t *d, int enable);
+
+/**
  * Control whether replies originating from this host are processed.  On by
  * default, so mdnsd_in() (and hence mquery) sees a responder on the same
  * host; disable to skip the local host, like avahi-browse(1) -l.
